@@ -22,7 +22,7 @@ make lint            # ruff check . + mypy copa/
 ruff check .         # 只跑 ruff（line-length=100, target py311）
 
 # 构建
-make build           # 从工作区生成源码 tarball 并构建 Fedora 43 + 44 RPM（本机需 rpm-build）
+make build           # 从工作区生成源码 tarball 并构建 Fedora 44 + 45 RPM（本机需 rpm-build）
 make build-srpm      # 构建 SRPM —— 会从 GitHub Releases 下载源码包，需先有同名 tag 且 Release 已生成
 make clean           # 清理 build/ dist/ *.egg-info/ __pycache__
 ```
@@ -98,8 +98,8 @@ copa/
 
 1. `lint`（ruff + mypy，Python 3.11）
 2. `test`（pytest，Python 3.11/3.12/3.13）
-3. `build-rpm`（Fedora 43/44 容器内 `rpmbuild -bb`，noarch）
-4. `build-srpm`（Fedora 44 容器内 `rpmbuild -bs`）
+3. `build-rpm`（Fedora 44/45 容器内 `rpmbuild -bb`，noarch）
+4. `build-srpm`（Fedora 45 容器内 `rpmbuild -bs`）
 5. `create-release`（仅 tag 推送时）：下载 RPM/SRPM 产物 → 生成源码 tarball → 建 GitHub Release 并附产物
 6. `publish-copr`（依赖 create-release，仅 tag 推送时）：用 `secrets.COPR_LOGIN`/`COPR_TOKEN` 写 `~/.config/copr` → `copr-cli build-package ruojiner/fedora-copa`
 

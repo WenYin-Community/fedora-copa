@@ -362,7 +362,7 @@ Repos that are already disabled are still shown by `copa repo list`.
 
 Both Copr and OBS support version fallback when the current Fedora version is not available:
 
-- **Copr**: If the project doesn't have a chroot for your Fedora version, tries older versions (e.g. Fedora 43 chroot on Fedora 44)
+- **Copr**: If the project doesn't have a chroot for your Fedora version, tries older versions (e.g. Fedora 44 chroot on Fedora 45)
 - **OBS**: If no repo for your Fedora version, tries older version repos
 - Maximum 2 version fallback for both
 - Explicit risk warning when version mismatch:
@@ -370,8 +370,8 @@ Both Copr and OBS support version fallback when the current Fedora version is no
 ```
 WARNING: Version fallback!
 Project: owner/project
-Current system: Fedora 44 (fedora-44-x86_64)
-Fallback to: Fedora 43 (fedora-43-x86_64)
+Current system: Fedora 45 (fedora-45-x86_64)
+Fallback to: Fedora 44 (fedora-44-x86_64)
 This package was built for an older Fedora version.
 It may have dependency issues or not work correctly.
 
@@ -605,7 +605,7 @@ ruff check .
 mypy copa/
 make lint
 
-# Build RPM (creates the source tarball from the workspace)
+# Build RPM for Fedora 44 and 45 (creates the source tarball from the workspace)
 make build
 make build-srpm   # downloads source tarball from GitHub Releases
 ```

@@ -1,5 +1,5 @@
 Name:           fedora-copa
-Version:        0.9.9
+Version:        0.9.10
 Release:        1%{?dist}
 Summary:        DNF5-style Fedora Copr Package Assistant
 
@@ -73,6 +73,10 @@ install -Dm644 completions/_copa %{buildroot}%{_datadir}/zsh/site-functions/_cop
 %config(noreplace) %{_sysconfdir}/copa/config.toml
 
 %changelog
+* Wed Nov 04 2026 copa contributors <copa@example.com> - 0.9.10-1
+- Rebuild release targeting Fedora 44 and Fedora 45
+- CI: RPM matrix updated to Fedora 44/45 and SRPM built on Fedora 45
+
 * Sun Oct 25 2026 copa contributors <copa@example.com> - 0.9.9-1
 - CLI: split into commands modules; fix audit crash, multi-keyword/regex search,
   blocked-risk enforcement, explicit --copr selection, and repo field parsing

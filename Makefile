@@ -1,4 +1,4 @@
-.PHONY: build build-fedora43 build-fedora44 tarball srpm build-srpm clean test lint install-dev show
+.PHONY: build build-fedora44 build-fedora45 tarball srpm build-srpm clean test lint install-dev show
 
 PACKAGE = fedora-copa
 VERSION = $(shell grep '^Version:' rpm/copa.spec | awk '{print $$2}')
@@ -8,7 +8,7 @@ TARBALL = $(PACKAGE)-$(VERSION).tar.gz
 TARBALL_DIR = build/tarball
 
 # Build targets
-build: build-fedora43 build-fedora44
+build: build-fedora44 build-fedora45
 
 tarball:
 	@echo "Creating source tarball $(TARBALL)..."
@@ -25,15 +25,6 @@ tarball:
 	@tar -C $(TARBALL_DIR) -czf $(TARBALL) $(PACKAGE)-$(VERSION)
 	@echo "Source tarball ready: $(TARBALL)"
 
-build-fedora43: tarball
-	@echo "Building for Fedora 43..."
-	@mkdir -p build/RPMS build/SRPMS
-	@rpmbuild -bb $(SPEC_FILE) \
-		--define "_topdir $(CURDIR)/build" \
-		--define "_sourcedir $(CURDIR)" \
-		--target noarch
-	@echo "Fedora 43 build complete!"
-
 build-fedora44: tarball
 	@echo "Building for Fedora 44..."
 	@mkdir -p build/RPMS build/SRPMS
@@ -42,6 +33,15 @@ build-fedora44: tarball
 		--define "_sourcedir $(CURDIR)" \
 		--target noarch
 	@echo "Fedora 44 build complete!"
+
+build-fedora45: tarball
+	@echo "Building for Fedora 45..."
+	@mkdir -p build/RPMS build/SRPMS
+	@rpmbuild -bb $(SPEC_FILE) \
+		--define "_topdir $(CURDIR)/build" \
+		--define "_sourcedir $(CURDIR)" \
+		--target noarch
+	@echo "Fedora 45 build complete!"
 
 srpm: build-srpm
 

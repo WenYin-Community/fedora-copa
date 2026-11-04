@@ -361,7 +361,7 @@ Disable repo now? [y/N]:
 
 Copr 和 OBS 均支持版本降级，当当前 Fedora 版本不可用时自动回退：
 
-- **Copr**：项目没有当前版本的 chroot 时，尝试旧版本（如 Fedora 44 上使用 Fedora 43 的 chroot）
+- **Copr**：项目没有当前版本的 chroot 时，尝试旧版本（如 Fedora 45 上使用 Fedora 44 的 chroot）
 - **OBS**：没有当前版本的仓库时，尝试旧版本仓库
 - 最多降级 2 个版本
 - 版本不匹配时会明确提示风险：
@@ -369,8 +369,8 @@ Copr 和 OBS 均支持版本降级，当当前 Fedora 版本不可用时自动�
 ```
 WARNING: Version fallback!
 Project: owner/project
-Current system: Fedora 44 (fedora-44-x86_64)
-Fallback to: Fedora 43 (fedora-43-x86_64)
+Current system: Fedora 45 (fedora-45-x86_64)
+Fallback to: Fedora 44 (fedora-44-x86_64)
 This package was built for an older Fedora version.
 It may have dependency issues or not work correctly.
 
@@ -604,7 +604,7 @@ ruff check .
 mypy copa/
 make lint
 
-# 构建 RPM（自动从工作区生成源码 tarball）
+# 构建 Fedora 44/45 RPM（自动从工作区生成源码 tarball）
 make build
 make build-srpm   # 从 GitHub Releases 下载源码包
 ```
