@@ -535,7 +535,11 @@ def _install_from_copr(
         )
     )
 
-    if not dnf.copr_enable(owner_project, use_chroot):
+    # A current-release match should produce a $releasever-$basearch repo so
+    # future Fedora upgrades keep working. Only fallback builds must pin the
+    # older chroot explicitly.
+    enable_chroot = None if selected.version_gap == 0 else use_chroot
+    if not dnf.copr_enable(owner_project, enable_chroot):
         print(tr("Failed to enable Copr"))
         return 1
 

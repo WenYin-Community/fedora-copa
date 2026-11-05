@@ -240,6 +240,12 @@ copa repo remove copr:owner/project
 copa repo remove obs:project
 ```
 
+`copa repo enable copr:...` 不指定 chroot 时会让 dnf 生成
+`$releasever-$basearch` 形式的仓库地址，升级 Fedora 后自动跟随。只有需要
+固定版本时才显式传入 chroot（例如
+`copa repo enable copr:owner/project fedora-45-x86_64`）。Copr 安装流程只在
+使用旧版本 fallback 构建时自动固定 chroot。
+
 ### 审计仓库
 
 ```bash

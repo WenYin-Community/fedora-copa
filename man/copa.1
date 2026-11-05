@@ -1,4 +1,4 @@
-.TH COPA 1 "November 2026" "copa 0.9.11" "User Commands"
+.TH COPA 1 "November 2026" "copa 0.9.12" "User Commands"
 .SH NAME
 copa \- DNF5-style Fedora Copr Package Assistant
 .SH SYNOPSIS
@@ -130,9 +130,11 @@ List all third-party repos, including disabled ones.
 .RE
 .PP
 .B copa repo enable
-\fIREPO\fR
+\fIREPO\fR [\fICHROOT\fR]
 .RS
 Enable repo. Format: \fBcopr:owner/project\fR or \fBobs:project\fR.
+Without \fICHROOT\fR, a Copr repo uses \fBfedora-$releasever-$basearch\fR and
+follows Fedora upgrades. Specifying \fICHROOT\fR pins the repo to that release.
 .RE
 .PP
 .B copa repo disable

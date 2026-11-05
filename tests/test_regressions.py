@@ -341,3 +341,109 @@ def test_repoquery_flags_are_mutually_exclusive():
         assert exc.code == 2
     else:
         raise AssertionError("conflicting repoquery flags were accepted")
+
+
+def test_copr_enable_without_chroot_uses_dynamic_repo():
+    backend = DnfBackend(binary="dnf5")
+    with patch("subprocess.run") as run:
+        run.return_value = MagicMock(returncode=0)
+        assert backend.copr_enable("user/project") is True
+    run.assert_called_once_with(
+        ["sudo", "dnf5", "copr", "enable", "user/project"],
+        text=True,
+        capture_output=False,
+        env=ANY,
+        timeout=60,
+    )
+
+
+def test_copr_enable_with_explicit_chroot_pins_release():
+    backend = DnfBackend(binary="dnf5")
+    with patch("subprocess.run") as run:
+        run.return_value = MagicMock(returncode=0)
+        assert backend.copr_enable("user/project", "fedora-45-x86_64") is True
+    run.assert_called_once_with(
+        ["sudo", "dnf5", "copr", "enable", "user/project", "fedora-45-x86_64"],
+        text=True,
+        capture_output=False,
+        env=ANY,
+        timeout=60,
+    )
+
+
+class _EnableDnf:
+    binary = "dnf5"
+
+    def __init__(self):
+        self.calls = []
+
+    def get_chroot(self):
+        return "fedora-45-x86_64"
+
+    def copr_enable(self, repo, chroot=None):
+        self.calls.append((repo, chroot))
+        return True
+
+
+class _EnableState:
+    def __init__(self):
+        self.added = []
+        self.saved = 0
+
+    def add_copr_repo(self, **kwargs):
+        self.added.append(kwargs)
+
+    def save(self):
+        self.saved += 1
+
+
+class _ObsCtx:
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+def test_repo_enable_without_chroot_does_not_pin(monkeypatch):
+    from copa.commands.repo import cmd_repo
+
+    dnf = _EnableDnf()
+    state = _EnableState()
+    monkeypatch.setattr("copa.commands.repo._make_dnf", lambda args: dnf)
+    monkeypatch.setattr("copa.obs_backend.OBSBackend", _ObsCtx)
+    monkeypatch.setattr("copa.state.AppState.load", lambda: state)
+    args = SimpleNamespace(
+        repo_command="enable",
+        repo="copr:user/project",
+        chroot=None,
+        json=False,
+        config=Config(),
+    )
+
+    assert cmd_repo(args) == 0
+    assert dnf.calls == [("user/project", None)]
+    assert state.added[0]["chroot"] == "fedora-45-x86_64"
+
+
+def test_repo_enable_with_chroot_pins(monkeypatch):
+    from copa.commands.repo import cmd_repo
+
+    dnf = _EnableDnf()
+    state = _EnableState()
+    monkeypatch.setattr("copa.commands.repo._make_dnf", lambda args: dnf)
+    monkeypatch.setattr("copa.obs_backend.OBSBackend", _ObsCtx)
+    monkeypatch.setattr("copa.state.AppState.load", lambda: state)
+    args = SimpleNamespace(
+        repo_command="enable",
+        repo="copr:user/project",
+        chroot="fedora-44-x86_64",
+        json=False,
+        config=Config(),
+    )
+
+    assert cmd_repo(args) == 0
+    assert dnf.calls == [("user/project", "fedora-44-x86_64")]

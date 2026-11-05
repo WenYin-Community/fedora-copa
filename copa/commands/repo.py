@@ -183,9 +183,13 @@ def cmd_repo(args: Any) -> int:
                     print(f"{RED}{message}{RESET}")
                     return 1
                 owner, project = parsed_repo
-                chroot = args.chroot or dnf.get_chroot()
+                # Omit chroot unless the user explicitly requested one: dnf
+                # then writes a $releasever-$basearch repo that follows Fedora
+                # upgrades instead of pinning the current release.
+                requested_chroot = args.chroot
+                chroot = requested_chroot or dnf.get_chroot()
                 print(tr("Enabling Copr repo: {repo}").format(repo=repo_name))
-                if dnf.copr_enable(repo_name, chroot):
+                if dnf.copr_enable(repo_name, requested_chroot):
                     print(tr("✓ Copr repo enabled"))
                     state.add_copr_repo(
                         owner=owner,

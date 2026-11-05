@@ -1,5 +1,5 @@
 Name:           fedora-copa
-Version:        0.9.11
+Version:        0.9.12
 Release:        1%{?dist}
 Summary:        DNF5-style Fedora Copr Package Assistant
 
@@ -80,6 +80,12 @@ install -Dm644 completions/_copa %{buildroot}%{_datadir}/zsh/site-functions/_cop
 %config(noreplace) %{_sysconfdir}/copa/config.toml
 
 %changelog
+* Thu Nov 05 2026 copa contributors <copa@example.com> - 0.9.12-1
+- Copr repo enable no longer passes the current chroot by default; dnf now
+  writes a $releasever-$basearch repo that follows Fedora upgrades
+- Pin a chroot only for explicit --chroot or Copr version fallback
+- Keep noarch RPM free of automatic python(abi)/python3.Xdist pins
+
 * Thu Nov 05 2026 copa contributors <copa@example.com> - 0.9.11-1
 - Fix noarch RPM Python dependency pinning: skip automatic python(abi) and
   python3.Xdist requirements, keep explicit python3/python3-copr/python3-httpx

@@ -133,7 +133,7 @@ class TestInstallFromCopr:
         rc = _install_from_copr(args, dnf, state, None, "ghostty",
                                 make_copr_selected(), "fedora-44-x86_64")
         assert rc == 0
-        assert ("copr_enable", "user1/ghostty", "fedora-44-x86_64") in dnf.calls
+        assert ("copr_enable", "user1/ghostty", None) in dnf.calls
         assert ("search", "ghostty", "copr:copr.fedorainfracloud.org:user1:ghostty") in dnf.calls
         assert ("install", "ghostty", None) in dnf.calls
         assert any(c[0] == "add_copr_repo" for c in state.calls)

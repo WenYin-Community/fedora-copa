@@ -241,6 +241,12 @@ copa repo remove copr:owner/project
 copa repo remove obs:project
 ```
 
+`copa repo enable copr:...` without a chroot lets dnf generate a
+`$releasever-$basearch` repo, so it follows Fedora upgrades. Pass a chroot
+explicitly (for example `copa repo enable copr:owner/project fedora-45-x86_64`)
+only when you want to pin it. A Copr install pins a chroot automatically only
+when using an older fallback build.
+
 ### Audit repos
 
 ```bash
