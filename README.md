@@ -68,6 +68,10 @@ sudo dnf copr enable ruojiner/fedora-copa
 sudo dnf install fedora-copa
 ```
 
+The noarch RPM intentionally does not pin a Python minor version. It depends
+on the target Fedora release's `python3-copr` and `python3-httpx`, so it works
+across Fedora 44/45 Python versions.
+
 ### From RPM
 
 ```bash

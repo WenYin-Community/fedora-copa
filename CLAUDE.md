@@ -77,6 +77,7 @@ copa/
 - **后端隔离**：三个 Backend 类各自封装外部系统交互，无相互依赖。
 - **子进程调用**：`DnfBackend` 调 `dnf5`/`dnf` CLI（`subprocess.run`），不用 libdnf5 Python 绑定。sudo 命令用 `capture_output=False` 让密码提示可见。
 - **dnf5/dnf 兼容**：优先 dnf5（Fedora 41+ 默认），dnf 为旧系统回退（`get_dnf_binary()`）。关键差异：dnf5 用 `--repo`，dnf 用 `--repoid`，`DnfBackend._repo_flag` 自动选择。新增接受 `repo` 参数的方法必须用 `self._repo_flag`。
+- **noarch RPM 的 Python 依赖**：`rpm/copa.spec` 用 `%global __requires_exclude_from %{python3_sitelib}/` 跳过自动生成的 `python(abi)`/`python3.Xdist` 依赖，保留手写 `python3 >= 3.11`、`python3-copr`、`python3-httpx`、`(dnf5 or dnf)`；不要移除，否则包会写死构建机的 Python 版本。
 - **`DnfBackend._run()`** 强制 `LANG=C`/`LC_ALL=C`，保证 `repoquery --info` 输出英文字段名（dnf5 默认本地化字段名）。
 
 ### 后端凭据

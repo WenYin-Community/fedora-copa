@@ -1,5 +1,5 @@
 Name:           fedora-copa
-Version:        0.9.10
+Version:        0.9.11
 Release:        1%{?dist}
 Summary:        DNF5-style Fedora Copr Package Assistant
 
@@ -8,6 +8,13 @@ URL:            https://github.com/WenYin-Community/fedora-copa
 Source0:        %{url}/releases/download/v%{version}/fedora-copa-%{version}.tar.gz
 
 BuildArch:      noarch
+
+# The package is noarch and must install on Fedora releases with different
+# Python minor versions. Automatic dependency generation would pin
+# python(abi) and python3.Xdist(...) to the build host's Python version, so
+# skip generated dependencies for the installed Python tree and keep the
+# explicit Requires below.
+%global __requires_exclude_from %{python3_sitelib}/
 
 BuildRequires:  python3-devel
 BuildRequires:  python3-pip
@@ -73,6 +80,11 @@ install -Dm644 completions/_copa %{buildroot}%{_datadir}/zsh/site-functions/_cop
 %config(noreplace) %{_sysconfdir}/copa/config.toml
 
 %changelog
+* Thu Nov 05 2026 copa contributors <copa@example.com> - 0.9.11-1
+- Fix noarch RPM Python dependency pinning: skip automatic python(abi) and
+  python3.Xdist requirements, keep explicit python3/python3-copr/python3-httpx
+- Rebuild release for Fedora 44 and Fedora 45
+
 * Wed Nov 04 2026 copa contributors <copa@example.com> - 0.9.10-1
 - Rebuild release targeting Fedora 44 and Fedora 45
 - CI: RPM matrix updated to Fedora 44/45 and SRPM built on Fedora 45
