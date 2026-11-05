@@ -96,14 +96,15 @@ copa/
 
 ## 发布与 CI
 
-`.github/workflows/ci.yml` 是唯一 workflow，包含 6 个 job：
+`.github/workflows/ci.yml` 是唯一 workflow，包含以下 job（矩阵展开后共 10 个）：
 
-1. `lint`（ruff + mypy，Python 3.11）
-2. `test`（pytest，Python 3.11/3.12/3.13）
-3. `build-rpm`（Fedora 44/45 容器内 `rpmbuild -bb`，noarch）
-4. `build-srpm`（Fedora 45 容器内 `rpmbuild -bs`）
-5. `create-release`（仅 tag 推送时）：下载 RPM/SRPM 产物 → 生成源码 tarball → 建 GitHub Release 并附产物
-6. `publish-copr`（依赖 create-release，仅 tag 推送时）：用 `secrets.COPR_LOGIN`/`COPR_TOKEN` 写 `~/.config/copr` → `copr-cli build-package ruojiner/fedora-copa`
+1. `check-versions`（pyproject.toml / copa/__init__.py / rpm/copa.spec 一致性）
+2. `lint`（ruff + mypy，Python 3.11）
+3. `test`（pytest，Python 3.11/3.12/3.13）
+4. `build-rpm`（Fedora 44/45 容器内 `rpmbuild -bb`，noarch）
+5. `build-srpm`（Fedora 45 容器内 `rpmbuild -bs`）
+6. `create-release`（仅 tag 推送时）：下载 RPM/SRPM 产物 → 生成源码 tarball → 建 GitHub Release 并附产物
+7. `publish-copr`（依赖 create-release，仅 tag 推送时）：用 `secrets.COPR_LOGIN`/`COPR_TOKEN` 写 `~/.config/copr` → `copr-cli build-package ruojiner/fedora-copa`
 
 工作流内通过 `grep '__version__' copa/__init__.py` 取版本号来命名 tarball。
 
@@ -119,7 +120,7 @@ copa/
 
 ## 测试模式
 
-170 个测试分布在 10 个文件。核心逻辑覆盖点：
+174 个测试分布在 10 个文件。核心逻辑覆盖点：
 
 - `DnfBackend` 测试用 `unittest.mock.patch` mock `subprocess.run`
 - `AppState`/`Config` 测试用 `pytest.fixture` + `tmp_path` 建临时文件
