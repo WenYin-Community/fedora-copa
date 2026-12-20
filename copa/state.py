@@ -222,8 +222,8 @@ class AppState:
             if package_name in repo.installed_packages:
                 repo.installed_packages.remove(package_name)
                 changed = True
-        for repo in self.obs_repos:
-            if package_name in repo.installed_packages:
-                repo.installed_packages.remove(package_name)
+        for obs_repo in self.obs_repos:
+            if package_name in obs_repo.installed_packages:
+                obs_repo.installed_packages.remove(package_name)
                 changed = True
         return changed
