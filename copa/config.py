@@ -8,31 +8,6 @@ from typing import Any, get_origin
 
 DEFAULT_CONFIG_PATH = Path.home() / ".config" / "copa" / "config.toml"
 
-DEFAULT_CONFIG = {
-    "search": {
-        "enable_fedora": True,
-        "enable_rpmfusion": True,
-        "enable_terra_if_present": True,
-        "enable_copr": True,
-        "terra_repo_patterns": ["terra*"],
-    },
-    "install": {
-        "default_copr_post_action": "disable",
-    },
-    "backend": {
-        "prefer_dnf5": True,
-        "fallback_to_dnf": True,
-    },
-    "ui": {
-        "json": False,
-    },
-    "risk": {
-        "block_mock_only": True,
-        "block_do_not_use": True,
-        "warn_experimental": True,
-    },
-}
-
 
 @dataclass
 class SearchConfig:

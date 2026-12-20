@@ -22,7 +22,7 @@ jobs:
         run: |
           INIT=$(grep '__version__' copa/__init__.py | sed 's/.*"\(.*\)"/\1/')
           SPEC=$(grep '^Version:' rpm/copa.spec | awk '{print $2}')
-          TOML=$(grep '^version' pyproject.toml | head -1 | sed 's/version = "\(.*\)"/\1/')
+          TOML=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
           echo "copa/__init__.py: $INIT"
           echo "rpm/copa.spec: $SPEC"
           echo "pyproject.toml: $TOML"
@@ -100,17 +100,7 @@ jobs:
             tar
 
       - name: Create source archive
-        run: |
-          VERSION=$(grep '__version__' copa/__init__.py | sed 's/.*"\(.*\)"/\1/')
-          cd /tmp
-          cp -r $GITHUB_WORKSPACE fedora-copa-${VERSION}
-          tar czf $GITHUB_WORKSPACE/fedora-copa-${VERSION}.tar.gz \
-            --exclude=.git --exclude='__pycache__' --exclude='*.pyc' \
-            --exclude=build --exclude=dist --exclude='*.egg-info' \
-            --exclude=.pytest_cache --exclude=.mypy_cache --exclude=.ruff_cache \
-            --exclude=rpms --exclude=srpm --exclude='*.tar.gz' \
-            fedora-copa-${VERSION}
-          rm -rf fedora-copa-${VERSION}
+        run: bash scripts/create-source-tarball.sh
 
       - name: Build RPM
         run: |
@@ -150,17 +140,7 @@ jobs:
             tar
 
       - name: Create source archive
-        run: |
-          VERSION=$(grep '__version__' copa/__init__.py | sed 's/.*"\(.*\)"/\1/')
-          cd /tmp
-          cp -r $GITHUB_WORKSPACE fedora-copa-${VERSION}
-          tar czf $GITHUB_WORKSPACE/fedora-copa-${VERSION}.tar.gz \
-            --exclude=.git --exclude='__pycache__' --exclude='*.pyc' \
-            --exclude=build --exclude=dist --exclude='*.egg-info' \
-            --exclude=.pytest_cache --exclude=.mypy_cache --exclude=.ruff_cache \
-            --exclude=rpms --exclude=srpm --exclude='*.tar.gz' \
-            fedora-copa-${VERSION}
-          rm -rf fedora-copa-${VERSION}
+        run: bash scripts/create-source-tarball.sh
 
       - name: Build SRPM
         run: |
@@ -198,17 +178,7 @@ jobs:
           path: srpm/
 
       - name: Create source archive
-        run: |
-          VERSION=$(grep '__version__' copa/__init__.py | sed 's/.*"\(.*\)"/\1/')
-          cd /tmp
-          cp -r $GITHUB_WORKSPACE fedora-copa-${VERSION}
-          tar czf $GITHUB_WORKSPACE/fedora-copa-${VERSION}.tar.gz \
-            --exclude=.git --exclude='__pycache__' --exclude='*.pyc' \
-            --exclude=build --exclude=dist --exclude='*.egg-info' \
-            --exclude=.pytest_cache --exclude=.mypy_cache --exclude=.ruff_cache \
-            --exclude=rpms --exclude=srpm --exclude='*.tar.gz' \
-            fedora-copa-${VERSION}
-          rm -rf fedora-copa-${VERSION}
+        run: bash scripts/create-source-tarball.sh
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

@@ -64,7 +64,7 @@ class TestCmdSearch:
         args = create_parser().parse_args(["search", "--json", "vim"])
         args.config = Config()
 
-        assert cmd_search(args) == 0
+        assert cmd_search(args) == 1
         assert dnf.search_calls == []
         assert MockSearchEngine.last.obs_calls == [("vim", 44)]
 
@@ -76,7 +76,7 @@ class TestCmdSearch:
         args = create_parser().parse_args(["search", "--json", "--include-local-repo", "vim"])
         args.config = Config()
 
-        assert cmd_search(args) == 0
+        assert cmd_search(args) == 1
         assert dnf.search_calls == [
             ("vim", ["fedora"]),
             ("vim", ["rpmfusion-free"]),
@@ -92,7 +92,7 @@ class TestCmdSearch:
         args = create_parser().parse_args(["search", "--json", "--no-obs", "vim"])
         args.config = Config()
 
-        assert cmd_search(args) == 0
+        assert cmd_search(args) == 1
         assert MockSearchEngine.last.obs_calls == []
 
     def test_config_disables_fedora_search(self, monkeypatch):
@@ -105,7 +105,7 @@ class TestCmdSearch:
         args = create_parser().parse_args(["search", "--json", "--include-local-repo", "vim"])
         args.config = cfg
 
-        assert cmd_search(args) == 0
+        assert cmd_search(args) == 1
         assert dnf.search_calls == [
             ("vim", ["rpmfusion-free"]),
             ("vim", ["terra"]),
@@ -121,7 +121,7 @@ class TestCmdSearch:
         args = create_parser().parse_args(["search", "--json", "vim"])
         args.config = cfg
 
-        assert cmd_search(args) == 0
+        assert cmd_search(args) == 1
         assert MockSearchEngine.last.copr_calls == []
         assert MockSearchEngine.last.obs_calls == [("vim", 44)]
 
@@ -134,7 +134,7 @@ class MockDnfBackend:
         self.remove_calls = []
         self.installed = []
 
-    def get_enabled_repos(self, terra_patterns=None):
+    def get_enabled_repos(self, terra_patterns=None, obs_repo_ids=None):
         return {
             "fedora": ["fedora"],
             "rpmfusion": ["rpmfusion-free"],
@@ -184,6 +184,9 @@ class MockObs:
 
     def is_available(self):
         return True
+
+    def installed_repo_ids(self):
+        return set()
 
 
 class TestFilterByKeywords:

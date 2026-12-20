@@ -18,6 +18,17 @@ class Package:
     repo: str
     evr: str  # epoch:version-release
 
+    @property
+    def nevra(self) -> str:
+        """Return a dnf-installable NEVRA that pins the exact build."""
+        evr = self.evr
+        if evr.startswith("0:"):
+            evr = evr[2:]
+        if not evr:
+            return self.name
+        suffix = f".{self.arch}" if self.arch else ""
+        return f"{self.name}-{evr}{suffix}"
+
 
 @dataclass
 class Repo:
@@ -149,29 +160,53 @@ class DnfBackend:
         return self._parse_repolist(result.stdout)
 
     def _parse_repolist(self, output: str) -> list[Repo]:
-        """Parse repolist output"""
+        """Parse ``repolist`` output.
+
+        dnf5/dnf print three columns (repo id, repo name, status), while
+        callers/tests may provide only the first two.  The repo name can
+        contain spaces, so split the id first and treat the final token as
+        the status only when it is actually enabled/disabled.
+        """
         repos = []
         lines = output.strip().split("\n")
 
         # Skip header line
         for line in lines[1:]:
-            # Multiple spaces as separator
-            # Format: repo_id<spaces>repo_name
+            if not line.strip():
+                continue
             parts = line.split(None, 1)
-            if len(parts) >= 2:
-                repo_id = parts[0].strip()
-                repo_name = parts[1].strip()
-                repos.append(Repo(id=repo_id, name=repo_name, enabled=True))
-            elif len(parts) == 1:
-                repo_id = parts[0].strip()
-                repos.append(Repo(id=repo_id, name="", enabled=True))
+            repo_id = parts[0].strip()
+            rest = parts[1].strip() if len(parts) > 1 else ""
+
+            status = ""
+            repo_name = rest
+            if rest:
+                name_status = rest.rsplit(None, 1)
+                if len(name_status) == 2 and name_status[1].lower() in (
+                    "enabled", "disabled"
+                ):
+                    repo_name, status = name_status
+            repos.append(
+                Repo(
+                    id=repo_id,
+                    name=repo_name,
+                    enabled=status.lower() != "disabled",
+                )
+            )
 
         return repos
 
     def get_enabled_repos(
-        self, terra_patterns: list[str] | None = None
+        self,
+        terra_patterns: list[str] | None = None,
+        obs_repo_ids: set[str] | None = None,
     ) -> dict[str, list[str]]:
-        """Get enabled repos, categorized by type"""
+        """Get enabled repos, categorized by type.
+
+        OBS repos are identified from ``obs_repo_ids`` when the caller has
+        scanned /etc/yum.repos.d; the legacy home_/home: prefix check remains
+        as a fallback for callers without an OBS backend.
+        """
         if terra_patterns is None:
             terra_patterns = ["terra*"]
         repos = self.repolist(enabled_only=True)
@@ -196,14 +231,29 @@ class DnfBackend:
                 for pattern in terra_patterns
             ):
                 categorized["terra"].append(repo.id)
-            elif repo_id_lower.startswith("home_") or repo_id_lower.startswith("home:"):
+            elif (
+                (obs_repo_ids is not None and repo.id in obs_repo_ids)
+                or repo_id_lower.startswith("home_")
+                or repo_id_lower.startswith("home:")
+            ):
                 categorized["obs"].append(repo.id)
-            elif "fedora" in repo_id_lower or "updates" in repo_id_lower:
+            elif self._is_fedora_repo_id(repo_id_lower):
                 categorized["fedora"].append(repo.id)
             else:
                 categorized["other"].append(repo.id)
 
         return categorized
+
+    @staticmethod
+    def _is_fedora_repo_id(repo_id: str) -> bool:
+        """Return whether *repo_id* belongs to Fedora official repositories.
+
+        Avoid substring checks such as ``"updates" in repo_id`` because they
+        misclassify third-party repos like ``myrepo-updates`` as official.
+        """
+        if repo_id in {"fedora", "updates", "updates-testing", "fedora-cisco-openh264"}:
+            return True
+        return repo_id.startswith(("fedora-", "updates-"))
 
     def search_in_repos(self, keyword: str, repo_ids: list[str]) -> list[Package]:
         """Search in specified repos"""
@@ -273,18 +323,26 @@ class DnfBackend:
         result = self._run(["copr", "remove", owner_project], sudo=True)
         return result.returncode == 0
 
-    def copr_list(self) -> list[str]:
-        """List enabled Copr repos"""
-        result = self._run(["copr", "list"])
-        if result.returncode != 0:
-            return []
-
-        # Parse output, each line is a copr repo
-        return [line.strip() for line in result.stdout.strip().split("\n") if line.strip()]
-
     def _query_lines(self, args: list[str]) -> list[str]:
-        """Run a read-only repoquery and return non-empty output lines."""
+        """Run a read-only repoquery, falling back to installed packages.
+
+        dnf5 repoquery defaults to available packages.  If the package is
+        installed but no longer present in any enabled repository, retry the
+        same query against the rpmdb.
+        """
         result = self._run(args)
+        if result.returncode == 0:
+            lines = [
+                line.strip()
+                for line in result.stdout.strip().split("\n")
+                if line.strip()
+            ]
+            if lines:
+                return lines
+
+        if "--installed" in args:
+            return []
+        result = self._run([*args, "--installed"])
         if result.returncode != 0:
             return []
         return [
@@ -306,8 +364,11 @@ class DnfBackend:
         return self._query_lines(["repoquery", "--list", package])
 
     def query_info(self, package: str) -> str:
-        """Query raw package info"""
+        """Query raw package info, falling back to the installed package."""
         result = self._run(["repoquery", "--info", package])
+        if result.returncode == 0 and result.stdout.strip():
+            return result.stdout
+        result = self._run(["repoquery", "--info", "--installed", package])
         if result.returncode != 0:
             return ""
         return result.stdout

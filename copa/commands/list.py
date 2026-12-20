@@ -9,10 +9,8 @@ from copa.ui import RED, RESET
 
 def cmd_list(args: Any) -> int:
     """list command implementation"""
-    from copa.copr_backend import CoprBackend
     from copa.state import AppState
 
-    copr = CoprBackend()
     state = AppState.load()
     use_json = args.json
 
@@ -23,6 +21,9 @@ def cmd_list(args: Any) -> int:
     }
 
     if args.packages:
+        from copa.copr_backend import CoprBackend
+
+        copr = CoprBackend()
         # List packages in specified Copr project
         if "/" not in args.packages:
             result_data["error"] = "Invalid format, expected OWNER/PROJECT"

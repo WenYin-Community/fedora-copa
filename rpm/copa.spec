@@ -1,5 +1,5 @@
 Name:           fedora-copa
-Version:        0.9.12
+Version:        0.9.15
 Release:        1%{?dist}
 Summary:        DNF5-style Fedora Copr Package Assistant
 
@@ -69,6 +69,7 @@ install -Dm644 completions/_copa %{buildroot}%{_datadir}/zsh/site-functions/_cop
 %{__python3} -m pytest tests/ -v
 
 %files
+%license LICENSE
 %doc README.md README_zh.md
 %{python3_sitelib}/copa/
 %{python3_sitelib}/fedora_copa-%{version}.dist-info/
@@ -80,6 +81,14 @@ install -Dm644 completions/_copa %{buildroot}%{_datadir}/zsh/site-functions/_cop
 %config(noreplace) %{_sysconfdir}/copa/config.toml
 
 %changelog
+* Sun Dec 20 2026 copa contributors <copa@example.com> - 0.9.15-1
+- Fix python -m copa exit status and install exact package NEVRAs
+- Parse dnf5 repolist status/name columns correctly
+- Query installed packages when they are absent from enabled repos
+- Harden OBS repo removal, Copr config errors, cache failures and JSON errors
+- Include system-enabled repos in audit; add OBS info search and state cleanup
+- Update completions, docs, packaging and translations
+
 * Thu Nov 05 2026 copa contributors <copa@example.com> - 0.9.12-1
 - Copr repo enable no longer passes the current chroot by default; dnf now
   writes a $releasever-$basearch repo that follows Fedora upgrades

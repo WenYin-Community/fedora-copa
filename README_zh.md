@@ -346,7 +346,7 @@ copa --json provides /usr/bin/vim
 | 选项 | 说明 |
 |------|------|
 | `-V, --version` | 显示版本 |
-| `--json` | JSON 格式输出 |
+| `--json` | JSON 格式输出（search/info/list/repoquery/provides/doctor/audit/repo list） |
 | `-h, --help` | 显示帮助 |
 
 ## 安装后策略
@@ -614,7 +614,7 @@ ruff check .
 mypy copa/
 make lint
 
-# 构建 Fedora 44/45 RPM（自动从工作区生成源码 tarball）
+# 构建 noarch RPM（自动从工作区生成源码 tarball）
 make build
 make build-srpm   # 从 GitHub Releases 下载源码包
 ```

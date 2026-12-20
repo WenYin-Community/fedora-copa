@@ -7,6 +7,26 @@ from copa.cli_helpers import _make_dnf
 from copa.i18n import tr
 
 
+def _search_obs_packages(dnf: Any, package: str) -> list[Any]:
+    """Search OBS package names and project names, deduplicated."""
+    from copa.obs_backend import OBSBackend
+
+    with OBSBackend(dnf_binary=getattr(dnf, "binary", None)) as obs:
+        if not obs.is_available():
+            return []
+        results: list[Any] = []
+        seen: set[tuple[str, str]] = set()
+        for candidate in (
+            *obs.search_packages(package),
+            *obs.search_packages_by_project(package),
+        ):
+            key = (candidate.project, candidate.name)
+            if key not in seen:
+                seen.add(key)
+                results.append(candidate)
+        return results
+
+
 def cmd_info(args: Any) -> int:
     """info command implementation"""
     from copa.copr_backend import CoprBackend
@@ -21,6 +41,7 @@ def cmd_info(args: Any) -> int:
         "type": "unknown",
         "repos": [],
         "copr_projects": [],
+        "obs_packages": [],
     }
 
     # Check if it is owner/project format
@@ -93,32 +114,37 @@ def cmd_info(args: Any) -> int:
             + enabled_repos["terra"]
         )
 
+        results = []
         if all_repo_ids:
             results = dnf.search_in_repos(package, all_repo_ids)
+        if not results:
+            # Installed packages may no longer exist in any enabled repo.
+            results = dnf.search_installed(package)
+
+        for pkg in results[:10]:
+            result_data["repos"].append({
+                "name": pkg.name,
+                "evr": pkg.evr,
+                "arch": pkg.arch,
+                "repo": pkg.repo,
+                "summary": pkg.summary,
+            })
+        if not use_json and results:
+            print()
+            print(tr("Found {count} packages:").format(count=len(results)))
             for pkg in results[:10]:
-                result_data["repos"].append({
-                    "name": pkg.name,
-                    "evr": pkg.evr,
-                    "arch": pkg.arch,
-                    "repo": pkg.repo,
-                    "summary": pkg.summary,
-                })
-            if not use_json and results:
                 print()
-                print(tr("Found {count} packages:").format(count=len(results)))
-                for pkg in results[:10]:
-                    print()
-                    print(f"  {pkg.name}-{pkg.evr}")
-                    print(tr("    Arch: {value}").format(value=pkg.arch))
-                    print(tr("    Repo: {value}").format(value=pkg.repo))
-                    print(tr("    Summary: {value}").format(value=pkg.summary))
-            elif not use_json:
-                print()
-                print(
-                    tr("Package '{package}' not found in enabled repos").format(
-                        package=package
-                    )
+                print(f"  {pkg.name}-{pkg.evr}")
+                print(tr("    Arch: {value}").format(value=pkg.arch))
+                print(tr("    Repo: {value}").format(value=pkg.repo))
+                print(tr("    Summary: {value}").format(value=pkg.summary))
+        elif not use_json:
+            print()
+            print(
+                tr("Package '{package}' not found in enabled repos").format(
+                    package=package
                 )
+            )
 
         # Search Copr
         if not use_json:
@@ -140,6 +166,21 @@ def cmd_info(args: Any) -> int:
                         description=proj.description[:60],
                     )
                 )
+
+        if not use_json:
+            print()
+            print(tr("Searching OBS packages..."))
+        obs_results = _search_obs_packages(dnf, package)
+        for pkg in obs_results[:5]:
+            result_data["obs_packages"].append({
+                "project": pkg.project,
+                "name": pkg.name,
+                "description": pkg.description[:100],
+            })
+        if not use_json and obs_results:
+            print(tr("Found {count} OBS packages:").format(count=len(obs_results)))
+            for pkg in obs_results[:5]:
+                print(f"  - {pkg.project}/{pkg.name}")
 
     if use_json:
         print(json.dumps(result_data, indent=2, ensure_ascii=False))

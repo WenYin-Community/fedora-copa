@@ -214,3 +214,12 @@ class AppState:
             return False
         repo.enabled_by_copa = enabled
         return True
+
+    def remove_installed_package(self, package_name: str) -> bool:
+        """Remove *package_name* from every managed repo's package list."""
+        changed = False
+        for repo in [*self.copr_repos, *self.obs_repos]:
+            if package_name in repo.installed_packages:
+                repo.installed_packages.remove(package_name)
+                changed = True
+        return changed

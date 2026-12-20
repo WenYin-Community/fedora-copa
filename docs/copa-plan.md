@@ -1,5 +1,8 @@
 # copa: DNF5-style Fedora Copr Package Assistant Implementation Plan
 
+> **Status:** historical design document. The implemented architecture is
+> summarized in `AGENTS.md` / `CLAUDE.md`; API details are in `docs/api-notes.md`.
+
 ## 1. Project Positioning
 
 `copa` is a Copr package assistant for the Fedora / DNF5 ecosystem.

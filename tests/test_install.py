@@ -135,7 +135,7 @@ class TestInstallFromCopr:
         assert rc == 0
         assert ("copr_enable", "user1/ghostty", None) in dnf.calls
         assert ("search", "ghostty", "copr:copr.fedorainfracloud.org:user1:ghostty") in dnf.calls
-        assert ("install", "ghostty", None) in dnf.calls
+        assert ("install", "ghostty-1-1.x86_64", None) in dnf.calls
         assert any(c[0] == "add_copr_repo" for c in state.calls)
         assert ("save",) in state.calls
 
@@ -213,14 +213,14 @@ class TestInstallFromObs:
         assert rc == 1
         assert not any(c[0] == "install" for c in dnf.calls)
 
-    def test_no_best_repo_is_noop(self):
+    def test_no_best_repo_returns_error(self):
         dnf = MockDnf()
         obs = MockObs()
         state = MockState()
         args = make_args()
         rc = _install_from_obs(args, dnf, obs, state, "ghostty",
                                make_obs_selected(best_repo=False), 44)
-        assert rc == 0
+        assert rc == 1
         assert not obs.calls
 
     def test_version_fallback_declined(self, monkeypatch):
@@ -228,7 +228,7 @@ class TestInstallFromObs:
         dnf = MockDnf()
         obs = MockObs()
         state = MockState()
-        args = make_args(allow_obs_fallback=False)
+        args = make_args(assumeyes=False, allow_obs_fallback=False)
         rc = _install_from_obs(args, dnf, obs, state, "ghostty",
                                make_obs_selected(repo_fedora="43", has_current=False), 44)
         assert rc == 0

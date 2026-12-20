@@ -9,6 +9,15 @@ from copa.i18n import tr
 from copa.ui import BOLD, RESET
 
 
+def _remove_from_state(package_name: str) -> None:
+    """Remove a successfully uninstalled package from managed repo state."""
+    from copa.state import AppState
+
+    state = AppState.load()
+    if state.remove_installed_package(package_name):
+        state.save()
+
+
 def cmd_doctor(args: Any) -> int:
     """doctor command implementation"""
     import importlib.util
@@ -89,7 +98,7 @@ def cmd_doctor(args: Any) -> int:
         pass
     except (OSError, httpx.HTTPError):
         pass
-    add("Copr API", copr_network_ok, "copr.fedorainfracloud.org", required=True)
+    add("Copr API", copr_network_ok, "copr.fedorainfracloud.org")
 
     # Check OBS auth and network connection (optional)
     obs_auth_exists = (Path.home() / ".config" / "osc" / "oscrc").exists()
@@ -170,8 +179,15 @@ def cmd_audit(args: Any) -> int:
     """audit command implementation"""
     from datetime import datetime
 
+    from copa.commands.repo import _copr_owner_project
     from copa.copr_backend import CoprBackend
-    from copa.search import BLOCK_WORD_TESTING_ONLY, MEDIUM_WORDS
+    from copa.obs_backend import OBSBackend
+    from copa.search import (
+        BLOCK_WORD_DO_NOT_USE,
+        BLOCK_WORD_MOCK_ONLY,
+        BLOCK_WORD_TESTING_ONLY,
+        MEDIUM_WORDS,
+    )
     from copa.state import AppState
 
     dnf = _make_dnf(args)
@@ -182,11 +198,39 @@ def cmd_audit(args: Any) -> int:
     use_json = getattr(args, "json", False)
     risk = args.config.risk
 
+    # Include repos that are enabled on the system but not recorded in state.
+    copr_targets: list[tuple[str, str]] = [
+        (repo.owner, repo.project) for repo in state.copr_repos
+    ]
+    get_enabled = getattr(dnf, "get_enabled_repos", None)
+    if callable(get_enabled):
+        try:
+            enabled = get_enabled()
+        except Exception:
+            enabled = {}
+        for repo_id in enabled.get("copr", []):
+            parsed = _copr_owner_project(repo_id)
+            if parsed and parsed not in copr_targets:
+                copr_targets.append(parsed)
+
+    obs_targets: list[tuple[str, str]] = [
+        (repo.project, repo.fedora_version) for repo in state.obs_repos
+    ]
+    try:
+        with OBSBackend(dnf_binary=getattr(dnf, "binary", None)) as obs_backend:
+            obs_ids = obs_backend.installed_repo_ids()
+    except Exception:
+        obs_ids = set()
+    for repo_id in sorted(obs_ids):
+        project = repo_id.replace("_", ":")
+        if all(existing != project for existing, _ in obs_targets):
+            obs_targets.append((project, ""))
+
     block_words = [BLOCK_WORD_TESTING_ONLY]
     if risk.block_do_not_use:
-        block_words.append("do not use")
+        block_words.append(BLOCK_WORD_DO_NOT_USE)
     if risk.block_mock_only:
-        block_words.append("mock only")
+        block_words.append(BLOCK_WORD_MOCK_ONLY)
     medium_words = MEDIUM_WORDS if risk.warn_experimental else ()
 
     issues: list[str] = []
@@ -206,15 +250,15 @@ def cmd_audit(args: Any) -> int:
         print()
 
     # Audit Copr repos
-    if state.copr_repos and not use_json:
+    if copr_targets and not use_json:
         print(tr("Copr repos:"))
 
-    for repo in state.copr_repos:
-        label = f"{repo.owner}/{repo.project}"
+    for owner, project in copr_targets:
+        label = f"{owner}/{project}"
         if not use_json:
             print(tr("  Checking {repo}...").format(repo=label))
 
-        project_info = copr.get_project(repo.owner, repo.project)
+        project_info = copr.get_project(owner, project)
         if not project_info:
             add_issue(
                 "Copr {repo}: Project not found or Copr API error", repo=label
@@ -241,7 +285,7 @@ def cmd_audit(args: Any) -> int:
                 )
 
         # Check latest build status
-        builds = copr.get_builds(repo.owner, repo.project, limit=1)
+        builds = copr.get_builds(owner, project, limit=1)
         if builds:
             latest_build = builds[0]
             if latest_build.state != "succeeded":
@@ -298,40 +342,41 @@ def cmd_audit(args: Any) -> int:
 
         copr_data.append(entry)
 
-    if state.copr_repos and not use_json:
+    if copr_targets and not use_json:
         print()
 
     # Audit OBS repos
-    if state.obs_repos and not use_json:
+    if obs_targets and not use_json:
         print(tr("OBS repos:"))
 
-    for obs_repo in state.obs_repos:
+    for project_name, obs_fedora_version in obs_targets:
         if not use_json:
-            print(tr("  Checking {repo}...").format(repo=obs_repo.project))
-        entry = {"repo": obs_repo.project, "status": "ok", "warnings": []}
+            print(tr("  Checking {repo}...").format(repo=project_name))
+        entry = {"repo": project_name, "status": "ok", "warnings": []}
 
-        # Fedora version matching only applies on Fedora hosts.
+        # Fedora version matching only applies to repos recorded by copa on
+        # Fedora hosts; system-only OBS repos have no recorded version.
         if (
             _is_fedora(dnf)
-            and obs_repo.fedora_version
-            and obs_repo.fedora_version != str(fedora_version)
+            and obs_fedora_version
+            and obs_fedora_version != str(fedora_version)
         ):
             message = add_issue(
                 "OBS {repo}: Built for Fedora {old}, current is {current}",
-                repo=obs_repo.project,
-                old=obs_repo.fedora_version,
+                repo=project_name,
+                old=obs_fedora_version,
                 current=fedora_version,
             )
             entry["warnings"].append(message)
             if not use_json:
                 print(
                     tr("    WARNING: Version mismatch (Fedora {old} vs {current})")
-                    .format(old=obs_repo.fedora_version, current=fedora_version)
+                    .format(old=obs_fedora_version, current=fedora_version)
                 )
 
         obs_data.append(entry)
 
-    if state.obs_repos and not use_json:
+    if obs_targets and not use_json:
         print()
 
     # Output summary
@@ -382,6 +427,7 @@ def cmd_remove(args: Any) -> int:
                 return 0
         print(tr("Removing {name}...").format(name=pkg.name))
         if dnf.remove(pkg.name):
+            _remove_from_state(pkg.name)
             print(tr("Removed successfully"))
             return 0
         print(tr("Remove failed"))
@@ -426,6 +472,7 @@ def cmd_remove(args: Any) -> int:
 
     print(tr("Removing {name}...").format(name=target.name))
     if dnf.remove(target.name):
+        _remove_from_state(target.name)
         print(tr("Removed successfully"))
         return 0
     print(tr("Remove failed"))

@@ -120,6 +120,21 @@ def test_catalog_covers_every_source_key():
     assert _source_keys() - set(catalog) == set()
 
 
+def test_doctor_dynamic_keys_are_present():
+    catalog = json.loads(_catalog_path().read_text(encoding="utf-8"))
+    for key in (
+        "dnf5",
+        "dnf",
+        "copr-cli",
+        "python-copr",
+        "Copr API",
+        "OBS API",
+        "rpm-ostree",
+        "OBS auth",
+    ):
+        assert key in catalog
+
+
 def test_catalog_placeholders_match_english():
     catalog = json.loads(_catalog_path().read_text(encoding="utf-8"))
     parser = string.Formatter()

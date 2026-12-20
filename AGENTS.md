@@ -22,7 +22,7 @@ make lint            # ruff check . + mypy copa/
 ruff check .         # 只跑 ruff（line-length=100, target py311）
 
 # 构建
-make build           # 从工作区生成源码 tarball 并构建 Fedora 44 + 45 RPM（本机需 rpm-build）
+make build           # 从工作区生成源码 tarball 并构建 noarch RPM（本机需 rpm-build）
 make build-srpm      # 构建 SRPM —— 会从 GitHub Releases 下载源码包，需先有同名 tag 且 Release 已生成
 make clean           # 清理 build/ dist/ *.egg-info/ __pycache__
 ```
@@ -79,6 +79,10 @@ copa/
 - **dnf5/dnf 兼容**：优先 dnf5（Fedora 41+ 默认），dnf 为旧系统回退（`get_dnf_binary()`）。关键差异：dnf5 用 `--repo`，dnf 用 `--repoid`，`DnfBackend._repo_flag` 自动选择。新增接受 `repo` 参数的方法必须用 `self._repo_flag`。
 - **Copr repo 不默认锁版本**：`copa repo enable copr:...` 未指定 chroot 时必须把 `None` 传给 `dnf copr enable`，让 dnf 生成 `fedora-$releasever-$basearch`；只有用户显式指定 `--chroot` 或 Copr 版本 fallback 时才固定旧 chroot。不要在调用点用 `args.chroot or dnf.get_chroot()` 兜底。
 - **noarch RPM 的 Python 依赖**：`rpm/copa.spec` 用 `%global __requires_exclude_from %{python3_sitelib}/` 跳过自动生成的 `python(abi)`/`python3.Xdist` 依赖，保留手写 `python3 >= 3.11`、`python3-copr`、`python3-httpx`、`(dnf5 or dnf)`；不要移除，否则包会写死构建机的 Python 版本。
+- **安装锁定 NEVRA**：本地/Copr/OBS 安装使用选中 `Package.nevra` 调用 `dnf install`，避免 dnf 按包名从其他已启用仓库选更高版本；不要用 `--repo` 锁来源，它会限制依赖解析。
+- **audit 覆盖系统仓库**：`cmd_audit` 合并 `state` 与系统实际启用的 Copr/OBS 仓库，不只审计 copa 自己启用过的仓库。
+- **JSON 支持范围**：`search`/`info`/`list`/`repoquery`/`provides`/`doctor`/`audit`/`repo list` 支持 `--json`；`install`/`remove`/repo 变更操作不支持，`main` 会明确报错而不是静默忽略。
+- **Copr 配置损坏降级**：`CoprBackend` 捕获 `CoprConfigException`，相关方法返回空结果，不让 `list`/`audit` 等纯本地命令崩溃。
 - **`DnfBackend._run()`** 强制 `LANG=C`/`LC_ALL=C`，保证 `repoquery --info` 输出英文字段名（dnf5 默认本地化字段名）。
 
 ### 后端凭据
@@ -120,7 +124,7 @@ copa/
 
 ## 测试模式
 
-174 个测试分布在 10 个文件。核心逻辑覆盖点：
+191 个测试分布在 11 个文件。核心逻辑覆盖点：
 
 - `DnfBackend` 测试用 `unittest.mock.patch` mock `subprocess.run`
 - `AppState`/`Config` 测试用 `pytest.fixture` + `tmp_path` 建临时文件
@@ -129,6 +133,7 @@ copa/
 - `_install_from_copr`/`_install_from_obs` 用 mock Dnf/OBS/State 覆盖安装事务流，`monkeypatch` 掉 `input`/`confirm` 跳过交互
 - `CoprBackend` 用注入的 MockClient 覆盖 API 异常处理（404/403 静默、网络错误打印警告）
 - `tests/test_regressions.py` 覆盖审查修复：多关键词/正则、blocked 拦截、`--copr` 直连、repo 字段、dnf5 参数与 OBS 校验
+- `tests/test_fixes.py` 覆盖 0.9.15 整改：NEVRA 安装、repolist 状态列、已装包回退、Copr 配置降级、OBS 删除、audit 系统仓库等
 - `tests/test_i18n.py` 覆盖 locale 优先级、翻译 key/占位符完整性、中文输入词，以及 JSON 内部枚举仍为英文
 - `tests/conftest.py` 将测试 locale 固定为 `C`，保证英文断言稳定；需要中文的用例自行覆盖环境变量
 

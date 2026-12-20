@@ -30,11 +30,10 @@ from copa.commands import (
     cmd_search,
 )
 from copa.i18n import tr
-from copa.ui import BOLD, GREEN, RED, RESET, YELLOW
+from copa.ui import BOLD, RED, RESET, YELLOW
 
 __all__ = [
     "BOLD",
-    "GREEN",
     "RED",
     "RESET",
     "YELLOW",
@@ -68,6 +67,24 @@ _json_parser = argparse.ArgumentParser(add_help=False)
 _json_parser.add_argument(
     "--json", action="store_true", default=argparse.SUPPRESS, help=tr("JSON output")
 )
+
+
+_JSON_SUBCOMMANDS = {
+    "search",
+    "info",
+    "list",
+    "repoquery",
+    "provides",
+    "doctor",
+    "audit",
+}
+
+
+def _supports_json(args: argparse.Namespace) -> bool:
+    """Return whether the selected command implements JSON output."""
+    if args.command == "repo":
+        return args.repo_command == "list"
+    return args.command in _JSON_SUBCOMMANDS
 
 
 def _add_source_flags(parser: argparse.ArgumentParser) -> None:
@@ -263,7 +280,7 @@ def create_parser() -> argparse.ArgumentParser:
 
     # audit command
     subparsers.add_parser(
-        "audit", help=tr("Audit enabled Copr repos"), parents=[_json_parser]
+        "audit", help=tr("Audit third-party repos"), parents=[_json_parser]
     )
 
     # remove command
@@ -306,7 +323,14 @@ def main(argv: list[str] | None = None) -> int:
 
     # Pass config to command
     args.config = config
-    if config.ui.json and not args.json:
+    json_capable = _supports_json(args)
+    if getattr(args, "json", False) and not json_capable:
+        print(
+            tr("Error: --json is not supported for this command"),
+            file=sys.stderr,
+        )
+        return 1
+    if config.ui.json and json_capable and not args.json:
         args.json = True
 
     commands = {

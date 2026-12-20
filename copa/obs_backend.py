@@ -364,24 +364,19 @@ class OBSBackend:
             return False
 
     def remove_repo_file(self, project: str) -> bool:
-        """Delete OBS repo file"""
+        """Delete the repo file for *project*.
+
+        Only the exact ``{project}.repo`` path is removed.  Generating
+        alternative paths by replacing underscores with colons can target a
+        different OBS project and delete an unrelated repo file.
+        """
         if not _is_valid_project_name(project):
             return False
-        # OBS repo files may use colons (home:user.repo) or underscores (home_user.repo)
-        # depending on how they were added. Try both formats.
-        paths = [
-            OBS_REPO_DIR / self._get_repo_file_name(project),
-        ]
-        # If project has underscores, also try with colons (original OBS naming)
-        if "_" in project:
-            alt_name = project.replace("_", ":")
-            paths.append(OBS_REPO_DIR / self._get_repo_file_name(alt_name))
+        path = OBS_REPO_DIR / self._get_repo_file_name(project)
 
         try:
             # rm -f succeeds even if file doesn't exist
-            result = subprocess.run(
-                ["sudo", "rm", "-f"] + [str(p) for p in paths],
-            )
+            result = subprocess.run(["sudo", "rm", "-f", str(path)])
             return result.returncode == 0
         except OSError:
             return False

@@ -12,7 +12,8 @@ _copa() {
         'repoquery:Query package dependencies'
         'provides:Find packages providing a file'
         'doctor:Check system environment'
-        'audit:Audit enabled repos'
+        'audit:Audit third-party repos'
+        'remove:Remove installed package'
     )
 
     _arguments -C \
@@ -36,6 +37,8 @@ _copa() {
                         '--obs-only[Search OBS only]' \
                         '--no-obs[Skip OBS search]' \
                         '--include-local-repo[Also search Fedora, RPM Fusion, Terra]' \
+                        '-x[Search using regex]' \
+                        '--regex[Search using regex]' \
                         '--json[Output in JSON format]' \
                         '*:keyword:'
                     ;;
@@ -59,7 +62,8 @@ _copa() {
                 repo)
                     _arguments \
                         '1: :(list enable disable remove)' \
-                        '2:repo:'
+                        '2:repo:' \
+                        '3:chroot:'
                     ;;
                 repoquery)
                     _arguments \

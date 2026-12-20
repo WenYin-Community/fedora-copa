@@ -6,7 +6,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from copr.v3 import Client
-from copr.v3.exceptions import CoprAuthException, CoprException, CoprNoResultException
+from copr.v3.exceptions import (
+    CoprAuthException,
+    CoprConfigException,
+    CoprException,
+    CoprNoResultException,
+)
 
 from copa.i18n import tr
 
@@ -55,7 +60,16 @@ class CoprBackend:
     """Copr backend wrapper"""
 
     def __init__(self):
-        self.client = Client.create_from_config_file()
+        self.client: Any = None
+        self.config_error = ""
+        try:
+            self.client = Client.create_from_config_file()
+        except CoprConfigException as exc:
+            self.config_error = str(exc)
+            print(
+                tr("Warning: Invalid Copr configuration: {error}").format(error=exc),
+                file=sys.stderr,
+            )
 
     def search_projects(
         self, query: str, limit: int = 20, timeout: float = 15.0
@@ -66,6 +80,8 @@ class CoprBackend:
         terms, so the request runs in a daemon thread and is abandoned after
         ``timeout`` seconds.
         """
+        if self.client is None:
+            return []
         outcome: dict[str, Any] = {}
 
         def run_search() -> None:
@@ -90,7 +106,11 @@ class CoprBackend:
             _warn_copr_api_error(error)
             return []
         if error is not None:
-            raise error
+            print(
+                tr("  Warning: Copr search error: {error}").format(error=error),
+                file=sys.stderr,
+            )
+            return []
 
         projects = outcome.get("projects") or []
         result = []
@@ -111,6 +131,8 @@ class CoprBackend:
 
     def get_project(self, owner: str, name: str) -> CoprProject | None:
         """Get project details"""
+        if self.client is None:
+            return None
         try:
             project = self.client.project_proxy.get(owner, name)
             chroots = (
@@ -131,6 +153,8 @@ class CoprBackend:
 
     def list_packages(self, owner: str, project: str) -> list[CoprPackage]:
         """List packages in project"""
+        if self.client is None:
+            return []
         try:
             packages = self.client.package_proxy.get_list(owner, project)
             result = []
@@ -152,6 +176,8 @@ class CoprBackend:
         limit: int = 10
     ) -> list[CoprBuild]:
         """Get build list"""
+        if self.client is None:
+            return []
         try:
             kwargs: dict[str, Any] = {"pagination": {"limit": limit}}
             if package:
@@ -192,6 +218,8 @@ class CoprBackend:
         package_name: str
     ) -> bool:
         """Check if package exists in project"""
+        if self.client is None:
+            return False
         try:
             self.client.package_proxy.get(owner, project, package_name)
             return True

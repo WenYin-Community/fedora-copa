@@ -161,8 +161,11 @@ def cmd_search(args: Any) -> int:
     use_json = args.json
     use_regex = args.regex
     if args.obs_only and args.no_obs:
-        if not use_json:
-            print(f"{RED}{tr('Error: --obs-only cannot be used with --no-obs')}{RESET}")
+        error = "--obs-only cannot be used with --no-obs"
+        if use_json:
+            print(json.dumps({"error": error}, indent=2, ensure_ascii=False))
+        else:
+            print(f"{RED}{tr('Error: ' + error)}{RESET}")
         return 1
 
     # Regex pattern validation
@@ -172,7 +175,10 @@ def cmd_search(args: Any) -> int:
             try:
                 regex_patterns.append(re.compile(kw, re.IGNORECASE))
             except re.error as e:
-                if not use_json:
+                error = f"Invalid regex '{kw}': {e}"
+                if use_json:
+                    print(json.dumps({"error": error}, indent=2, ensure_ascii=False))
+                else:
                     message = tr("Invalid regex '{pattern}': {error}").format(
                         pattern=kw, error=e
                     )
@@ -194,13 +200,33 @@ def cmd_search(args: Any) -> int:
 
     # Initialize backends
     dnf = _make_dnf(args)
-    copr = CoprBackend()
+    search_third_party = not args.official_only and not args.rpmfusion_only
+    need_copr = (
+        search_third_party
+        and not args.obs_only
+        and (args.copr_only or args.config.search.enable_copr)
+    )
+    copr = CoprBackend() if need_copr else None
     engine = SearchEngine(dnf=dnf, copr=copr, risk=args.config.risk)
 
     # Get enabled repos
-    enabled_repos = dnf.get_enabled_repos(
-        terra_patterns=args.config.search.terra_repo_patterns
-    )
+    obs_repo_ids = set()
+    obs_repo_getter = getattr(engine.obs, "installed_repo_ids", None)
+    if callable(obs_repo_getter):
+        try:
+            obs_repo_ids = obs_repo_getter()
+        except Exception:
+            obs_repo_ids = set()
+    try:
+        enabled_repos = dnf.get_enabled_repos(
+            terra_patterns=args.config.search.terra_repo_patterns,
+            obs_repo_ids=obs_repo_ids,
+        )
+    except TypeError:
+        # Older/mock backends may not accept the optional OBS id set.
+        enabled_repos = dnf.get_enabled_repos(
+            terra_patterns=args.config.search.terra_repo_patterns,
+        )
 
     # Collect all results
     all_results: dict[str, Any] = {
@@ -227,7 +253,7 @@ def cmd_search(args: Any) -> int:
 
     # Search Fedora official repos / RPM Fusion / Terra (local repos)
     local_results = _search_local_repos(
-        dnf, search_terms, enabled_repos, args, args.config
+        dnf, search_terms, enabled_repos, args, args.config, verbose=not use_json
     )
     for source_label, json_key in (
         ("Fedora", "fedora"),
@@ -242,7 +268,6 @@ def cmd_search(args: Any) -> int:
         if not packages:
             continue
         if not use_json:
-            print(tr("Searching {source}...").format(source=source_label))
             print(tr("  Found {count} results:").format(count=len(packages)))
             for pkg in packages[:5]:
                 print(f"    {pkg.name}-{pkg.evr} ({pkg.repo})")
@@ -258,7 +283,6 @@ def cmd_search(args: Any) -> int:
             })
 
     # Search Copr
-    search_third_party = not args.official_only and not args.rpmfusion_only
     fedora_version = dnf.get_fedora_version() if search_third_party else 0
     if (
         search_third_party
@@ -354,9 +378,17 @@ def cmd_search(args: Any) -> int:
                     )
                 print()
 
+    total_results = sum(
+        len(value) for value in all_results.values() if isinstance(value, list)
+    )
+
     # JSON output
     if use_json:
         print(json.dumps(all_results, indent=2, ensure_ascii=False))
-        return 0
+        return 0 if total_results else 1
+
+    if total_results == 0:
+        print(tr("No packages found for '{query}'").format(query=search_query))
+        return 1
 
     return 0

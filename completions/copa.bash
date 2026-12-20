@@ -4,7 +4,7 @@ _copa() {
     COMPREPLY=()
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
-    commands="search install info list repo repoquery provides doctor audit"
+    commands="search install info list repo repoquery provides doctor audit remove"
 
     if [[ ${cur} == -* ]] ; then
         COMPREPLY=( $(compgen -W "--help --version --json" -- ${cur}) )
@@ -13,11 +13,11 @@ _copa() {
 
     case ${prev} in
         search)
-            COMPREPLY=( $(compgen -W "--official-only --rpmfusion-only --copr-only --obs-only --no-obs --include-local-repo --json" -- ${cur}) )
+            COMPREPLY=( $(compgen -W "--official-only --rpmfusion-only --copr-only --obs-only --no-obs --include-local-repo -x --regex --json" -- ${cur}) )
             return 0
             ;;
         install)
-            COMPREPLY=( $(compgen -W "--official-only --rpmfusion-only --copr-only --copr --obs-only --include-local-repo --no-obs --allow-obs-fallback --keep-copr --dry-run -y --assumeyes --json" -- ${cur}) )
+            COMPREPLY=( $(compgen -W "--official-only --rpmfusion-only --copr-only --copr --obs-only --include-local-repo --no-obs --allow-obs-fallback --keep-copr --dry-run -y --assumeyes" -- ${cur}) )
             return 0
             ;;
         repo)
@@ -36,13 +36,11 @@ _copa() {
             COMPREPLY=( $(compgen -W "--json" -- ${cur}) )
             return 0
             ;;
-        copr|obs)
-            case ${COMP_WORDS[COMP_CWORD-2]} in
-                repo)
-                    COMPREPLY=( $(compgen -W "enable disable remove" -- ${cur}) )
-                    return 0
-                    ;;
-            esac
+        enable|disable|remove)
+            if [[ ${COMP_WORDS[COMP_CWORD-2]} == repo ]]; then
+                COMPREPLY=( $(compgen -W "" -- ${cur}) )
+                return 0
+            fi
             ;;
     esac
 

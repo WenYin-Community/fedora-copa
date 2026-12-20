@@ -426,7 +426,7 @@ def test_repo_enable_without_chroot_does_not_pin(monkeypatch):
 
     assert cmd_repo(args) == 0
     assert dnf.calls == [("user/project", None)]
-    assert state.added[0]["chroot"] == "fedora-45-x86_64"
+    assert state.added[0]["chroot"] == "$releasever-$basearch"
 
 
 def test_repo_enable_with_chroot_pins(monkeypatch):

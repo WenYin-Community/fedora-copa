@@ -187,7 +187,7 @@ def cmd_repo(args: Any) -> int:
                 # then writes a $releasever-$basearch repo that follows Fedora
                 # upgrades instead of pinning the current release.
                 requested_chroot = args.chroot
-                chroot = requested_chroot or dnf.get_chroot()
+                state_chroot = requested_chroot or "$releasever-$basearch"
                 print(tr("Enabling Copr repo: {repo}").format(repo=repo_name))
                 if dnf.copr_enable(repo_name, requested_chroot):
                     print(tr("✓ Copr repo enabled"))
@@ -195,7 +195,7 @@ def cmd_repo(args: Any) -> int:
                         owner=owner,
                         project=project,
                         repo_id=f"copr:{repo_name}",
-                        chroot=chroot,
+                        chroot=state_chroot,
                         enabled_by_copa=True,
                     )
                     state.save()
@@ -281,7 +281,8 @@ def cmd_repo(args: Any) -> int:
             else:  # obs
                 print(tr("Removing OBS repo: {repo}").format(repo=repo_name))
                 if obs.remove_repo_file(repo_name):
-                    dnf.makecache()
+                    if not dnf.makecache():
+                        print(tr("Warning: failed to refresh package cache"))
                     print(tr("✓ OBS repo removed"))
                     state.remove_obs_repo(repo_name)
                     state.save()

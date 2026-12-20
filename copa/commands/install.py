@@ -77,15 +77,31 @@ def cmd_install(args: Any) -> int:
         return 1
 
     dnf = _make_dnf(args)
-    copr = CoprBackend()
+    need_copr = bool(args.copr) or not (
+        args.official_only or args.rpmfusion_only or args.obs_only
+    )
+    copr = CoprBackend() if need_copr else None
     with OBSBackend(dnf_binary=dnf.binary) as obs:
         engine = SearchEngine(dnf=dnf, copr=copr, obs=obs, risk=args.config.risk)
         state = AppState.load()
 
         # Get enabled repos
-        enabled_repos = dnf.get_enabled_repos(
-            terra_patterns=args.config.search.terra_repo_patterns
-        )
+        obs_repo_ids = set()
+        obs_repo_getter = getattr(obs, "installed_repo_ids", None)
+        if callable(obs_repo_getter):
+            try:
+                obs_repo_ids = obs_repo_getter()
+            except Exception:
+                obs_repo_ids = set()
+        try:
+            enabled_repos = dnf.get_enabled_repos(
+                terra_patterns=args.config.search.terra_repo_patterns,
+                obs_repo_ids=obs_repo_ids,
+            )
+        except TypeError:
+            enabled_repos = dnf.get_enabled_repos(
+                terra_patterns=args.config.search.terra_repo_patterns,
+            )
         fedora_version = dnf.get_fedora_version()
 
         print(tr("Installing: {package}").format(package=package))
@@ -145,16 +161,16 @@ def cmd_install(args: Any) -> int:
                         print(f"       {pkg.summary}")
 
                 if args.assumeyes:
-                    target_name = local_results[0][1].name
+                    target = local_results[0][1]
                     print()
-                    print(tr("  Auto-selected: {name}").format(name=target_name))
+                    print(tr("  Auto-selected: {name}").format(name=target.name))
                     print()
                     print(
-                        tr("Executing: sudo {binary} install {name}").format(
-                            binary=dnf.binary, name=target_name
+                        tr("Executing: sudo {binary} install {nevra}").format(
+                            binary=dnf.binary, nevra=target.nevra
                         )
                     )
-                    if dnf.install(target_name):
+                    if dnf.install(target.nevra):
                         print(tr("Installation successful!"))
                         return 0
                     print(tr("Installation failed"))
@@ -184,14 +200,14 @@ def cmd_install(args: Any) -> int:
                     try:
                         idx = int(choice)
                         if 1 <= idx <= len(local_results):
-                            target_name = local_results[idx - 1][1].name
+                            target = local_results[idx - 1][1]
                             print()
                             print(
-                                tr("Executing: sudo {binary} install {name}").format(
-                                    binary=dnf.binary, name=target_name
+                                tr("Executing: sudo {binary} install {nevra}").format(
+                                    binary=dnf.binary, nevra=target.nevra
                                 )
                             )
-                            if dnf.install(target_name):
+                            if dnf.install(target.nevra):
                                 print(tr("Installation successful!"))
                                 return 0
                             print(tr("Installation failed"))
@@ -437,8 +453,12 @@ def _resolve_package_name(
     package: str,
     repo_id: str,
     assumeyes: bool = False,
-) -> str | None:
-    """Search for actual package name in the repo, list for user selection."""
+) -> Any | None:
+    """Search for the actual package in the repo, list for user selection.
+
+    Returns the selected :class:`copa.dnf_backend.Package` so callers can
+    install its exact NEVRA instead of relying on name-based repo resolution.
+    """
     found = dnf.search(package, repo=repo_id)
 
     if not found:
@@ -456,13 +476,13 @@ def _resolve_package_name(
     # Always list for user selection
     print(tr("  Found {count} package(s):").format(count=len(unique)))
     for i, pkg in enumerate(unique, 1):
-        print(f"    [{i}] {pkg.name}-{pkg.evr} ({pkg.repo})")
+        print(f"    [{i}] {pkg.nevra} ({pkg.repo})")
         if pkg.summary:
             print(f"        {pkg.summary}")
 
     if assumeyes:
-        print(tr("  Auto-selected: {name}").format(name=unique[0].name))
-        return str(unique[0].name)
+        print(tr("  Auto-selected: {name}").format(name=unique[0].nevra))
+        return unique[0]
 
     while True:
         prompt = tr("Select package [1-{count}]: ").format(count=len(unique))
@@ -473,7 +493,7 @@ def _resolve_package_name(
         try:
             idx = int(choice.strip())
             if 1 <= idx <= len(unique):
-                return str(unique[idx - 1].name)
+                return unique[idx - 1]
         except ValueError:
             pass
         print(tr("Invalid input, try again."))
@@ -544,7 +564,9 @@ def _install_from_copr(
         return 1
 
     print(tr("Refreshing cache..."))
-    dnf.makecache()
+    if not dnf.makecache():
+        print(tr("Failed to refresh package cache"))
+        return 1
 
     # Search for actual package name in Copr repo
     print(
@@ -552,11 +574,11 @@ def _install_from_copr(
             package=package, project=owner_project
         )
     )
-    install_name = _resolve_package_name(
+    selected_pkg = _resolve_package_name(
         dnf, package, repo_id, args.assumeyes,
     )
 
-    if not install_name:
+    if not selected_pkg:
         print(
             f"{RED}"
             f"{tr('No matching package found in {project}').format(project=owner_project)}"
@@ -566,10 +588,13 @@ def _install_from_copr(
         print(f"  copa repo remove copr:{owner_project}")
         return 1
 
+    install_name = selected_pkg.name
+    install_nevra = selected_pkg.nevra
+
     # Pre-install confirmation
     if not args.assumeyes:
         if not utils.confirm(
-            f"{BOLD}{tr('Install {name}?').format(name=install_name)}{RESET}",
+            f"{BOLD}{tr('Install {name}?').format(name=install_nevra)}{RESET}",
             default=True,
         ):
             print(tr("Cancelled, Copr repo kept enabled"))
@@ -577,8 +602,8 @@ def _install_from_copr(
             print(f"  copa repo remove copr:{owner_project}")
             return 0
 
-    print(tr("Installing {name}...").format(name=install_name))
-    if not dnf.install(install_name):
+    print(tr("Installing {name}...").format(name=install_nevra))
+    if not dnf.install(install_nevra):
         print(tr("Installation failed"))
         print(
             f"{YELLOW}"
@@ -595,7 +620,7 @@ def _install_from_copr(
         owner=owner,
         project=project_name,
         repo_id=repo_id,
-        chroot=use_chroot,
+        chroot=enable_chroot or "$releasever-$basearch",
     )
     _record_installed(state, "copr", owner, project_name, install_name)
     state.save()
@@ -682,12 +707,13 @@ def _install_from_obs(
         print(f"{RED}{tr('This package was built for an older Fedora version.')}")
         print(f"{tr('It may have dependency issues or not work correctly.')}{RESET}")
 
-        if not args.allow_obs_fallback:
+        if not (args.assumeyes or args.allow_obs_fallback):
             if not utils.confirm(f"{BOLD}{tr('Continue anyway?')}{RESET}", default=False):
                 return 0
 
     if not selected.best_repo:
-        return 0
+        print(tr("No usable OBS repository found"))
+        return 1
 
     print(tr("\nDownloading repo file to /etc/yum.repos.d/..."))
     if not obs.download_repo_file(selected.package.project, selected.best_repo.repository):
@@ -704,7 +730,9 @@ def _install_from_obs(
     state.save()
 
     print(tr("Refreshing cache..."))
-    dnf.makecache()
+    if not dnf.makecache():
+        print(tr("Failed to refresh package cache"))
+        return 1
 
     # Search for actual package name in OBS repo
     obs_repo_id = selected.package.project.replace(":", "_").replace("/", "_")
@@ -713,11 +741,11 @@ def _install_from_obs(
             package=package, project=obs_repo_id
         )
     )
-    install_name = _resolve_package_name(
+    selected_pkg = _resolve_package_name(
         dnf, package, obs_repo_id, args.assumeyes,
     )
 
-    if not install_name:
+    if not selected_pkg:
         message = tr("No matching package found in {project}").format(
             project=selected.package.project
         )
@@ -726,10 +754,13 @@ def _install_from_obs(
         print(f"  copa repo remove obs:{selected.package.project}")
         return 1
 
+    install_name = selected_pkg.name
+    install_nevra = selected_pkg.nevra
+
     # Pre-install confirmation
     if not args.assumeyes:
         if not utils.confirm(
-            f"{BOLD}{tr('Install {name}?').format(name=install_name)}{RESET}",
+            f"{BOLD}{tr('Install {name}?').format(name=install_nevra)}{RESET}",
             default=True,
         ):
             print(tr("Cancelled, OBS repo kept enabled"))
@@ -737,8 +768,8 @@ def _install_from_obs(
             print(f"  copa repo remove obs:{selected.package.project}")
             return 0
 
-    print(tr("Installing {name}...").format(name=install_name))
-    if not dnf.install(install_name):
+    print(tr("Installing {name}...").format(name=install_nevra))
+    if not dnf.install(install_nevra):
         print(tr("Installation failed"))
         print(
             f"{YELLOW}"

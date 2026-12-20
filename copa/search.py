@@ -11,7 +11,8 @@ from copa.obs_backend import OBSBackend, OBSPackage, OBSRepo, extract_fedora_ver
 # Words that always block a project regardless of configuration.
 BLOCK_WORD_TESTING_ONLY = "testing only"
 # Words whose blocking is controlled by RiskConfig.
-BLOCK_WORDS = ("do not use", "mock only")
+BLOCK_WORD_DO_NOT_USE = "do not use"
+BLOCK_WORD_MOCK_ONLY = "mock only"
 # Words that raise risk to medium when RiskConfig.warn_experimental is on.
 MEDIUM_WORDS = ("testing", "experimental", "beta", "unstable")
 
@@ -42,7 +43,7 @@ class SearchEngine:
     def __init__(
         self,
         dnf: DnfBackend,
-        copr: CoprBackend,
+        copr: CoprBackend | None,
         obs: OBSBackend | None = None,
         risk: RiskConfig | None = None,
     ):
@@ -96,6 +97,8 @@ class SearchEngine:
         max_fallback: int = 2,
     ) -> list[CoprSearchResult]:
         """Search Copr repos - substring match on project name or owner"""
+        if self.copr is None:
+            return []
         keywords = [kw for kw in keyword.lower().split() if kw] or [keyword.lower()]
 
         # The Copr API has no AND search: query every term and merge.
@@ -149,9 +152,13 @@ class SearchEngine:
         instructions_lower = project.instructions.lower()
 
         # High-risk words, blocking controlled by RiskConfig
-        if self.risk.block_do_not_use and "do not use" in (desc_lower + instructions_lower):
+        if self.risk.block_do_not_use and BLOCK_WORD_DO_NOT_USE in (
+            desc_lower + instructions_lower
+        ):
             return "blocked"
-        if self.risk.block_mock_only and "mock only" in (desc_lower + instructions_lower):
+        if self.risk.block_mock_only and BLOCK_WORD_MOCK_ONLY in (
+            desc_lower + instructions_lower
+        ):
             return "blocked"
         if BLOCK_WORD_TESTING_ONLY in (desc_lower + instructions_lower):
             return "blocked"

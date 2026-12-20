@@ -1,44 +1,20 @@
 #!/bin/bash
-# Build copa RPM for Fedora 43 and 44
-
+# Build a noarch RPM from the current workspace.
 set -e
 
-PACKAGE="copa"
-VERSION="0.1.0"
-SPEC_FILE="rpm/copa.spec"
+cd "$(dirname "$0")/.."
 
-echo "Building ${PACKAGE} ${VERSION} RPM packages..."
+PACKAGE="fedora-copa"
+VERSION=$(awk '/^Version:/ {print $2; exit}' rpm/copa.spec)
 
-# Create build directories
-mkdir -p build/SRPMS
-mkdir -p build/RPMS
+echo "Building ${PACKAGE} ${VERSION} RPM..."
+bash scripts/create-source-tarball.sh
 
-# Build source RPM
-echo "Building source RPM..."
-rpmbuild -bs ${SPEC_FILE} \
-    --define "_topdir $(pwd)/build" \
-    --define "_sourcedir $(pwd)"
-
-# Build for Fedora 43
-echo "Building for Fedora 43..."
-rpmbuild -bb ${SPEC_FILE} \
+mkdir -p build/RPMS build/SRPMS
+rpmbuild -bb rpm/copa.spec \
     --define "_topdir $(pwd)/build" \
     --define "_sourcedir $(pwd)" \
-    --define "fedora 43" \
-    --target noarch
-
-# Build for Fedora 44
-echo "Building for Fedora 44..."
-rpmbuild -bb ${SPEC_FILE} \
-    --define "_topdir $(pwd)/build" \
-    --define "_sourcedir $(pwd)" \
-    --define "fedora 44" \
     --target noarch
 
 echo "Build complete!"
-echo ""
-echo "RPM packages:"
 find build/RPMS -name "*.rpm" -type f
-echo ""
-echo "Source RPM:"
-find build/SRPMS -name "*.src.rpm" -type f

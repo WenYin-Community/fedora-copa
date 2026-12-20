@@ -347,7 +347,7 @@ copa --json provides /usr/bin/vim
 | Option | Description |
 |--------|-------------|
 | `-V, --version` | Show version |
-| `--json` | Output in JSON format |
+| `--json` | Output in JSON format (search/info/list/repoquery/provides/doctor/audit/repo list) |
 | `-h, --help` | Show help |
 
 ## Post-install Strategy
@@ -615,7 +615,7 @@ ruff check .
 mypy copa/
 make lint
 
-# Build RPM for Fedora 44 and 45 (creates the source tarball from the workspace)
+# Build a noarch RPM (creates the source tarball from the workspace)
 make build
 make build-srpm   # downloads source tarball from GitHub Releases
 ```
