@@ -218,7 +218,11 @@ class AppState:
     def remove_installed_package(self, package_name: str) -> bool:
         """Remove *package_name* from every managed repo's package list."""
         changed = False
-        for repo in [*self.copr_repos, *self.obs_repos]:
+        for repo in self.copr_repos:
+            if package_name in repo.installed_packages:
+                repo.installed_packages.remove(package_name)
+                changed = True
+        for repo in self.obs_repos:
             if package_name in repo.installed_packages:
                 repo.installed_packages.remove(package_name)
                 changed = True

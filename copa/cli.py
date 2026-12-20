@@ -83,7 +83,7 @@ _JSON_SUBCOMMANDS = {
 def _supports_json(args: argparse.Namespace) -> bool:
     """Return whether the selected command implements JSON output."""
     if args.command == "repo":
-        return args.repo_command == "list"
+        return str(args.repo_command) == "list"
     return args.command in _JSON_SUBCOMMANDS
 
 
