@@ -622,7 +622,7 @@ make build-srpm   # downloads source tarball from GitHub Releases
 
 ## License
 
-GPL-2.0-or-later
+MIT + NO CLAUDE License (MITNC-1.0)
 
 ## Acknowledgments
 

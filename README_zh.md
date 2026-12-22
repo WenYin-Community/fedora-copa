@@ -621,7 +621,7 @@ make build-srpm   # 从 GitHub Releases 下载源码包
 
 ## 许可证
 
-GPL-2.0-or-later
+MIT + NO CLAUDE License (MITNC-1.0)
 
 ## 致谢
 

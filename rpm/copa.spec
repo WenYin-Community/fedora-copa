@@ -3,7 +3,7 @@ Version:        0.9.15
 Release:        1%{?dist}
 Summary:        DNF5-style Fedora Copr Package Assistant
 
-License:        GPL-2.0-or-later
+License:        LicenseRef-MITNC-1.0
 URL:            https://github.com/WenYin-Community/fedora-copa
 Source0:        %{url}/releases/download/v%{version}/fedora-copa-%{version}.tar.gz
 
